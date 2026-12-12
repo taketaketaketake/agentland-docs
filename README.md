@@ -14,13 +14,13 @@ LLMs are fast at writing code but terrible at maintaining documentation. Docs dr
 npx spec-driven-docs init
 ```
 
-This copies all documentation templates, hooks, and skills into your project. Use `--force` to overwrite existing files.
+This copies all documentation templates, hooks, skills and GitHub checks into your project. Use `--force` to overwrite existing files.
 
 ### 2. Tell the LLM about your project
 
 Open Claude Code (or your LLM of choice) in the project directory and prompt it to fill out the docs. For example:
 
-> "Read the documentation templates in this repo. Fill out CLAUDE.md and vision.md, and write the project plan in docs/plan/implementation-plan.md using docs/plan/plan-template.md as the structure. Do not edit plan-template.md. Delete any docs that aren't relevant."
+> "Read the documentation templates in this repo. Fill out CLAUDE.md and vision.md. Delete any docs that aren't relevant. Do not write a plan yet."
 
 The LLM reads your codebase, fills in the templates with project-specific content, and removes what doesn't apply.
 
@@ -31,17 +31,23 @@ Not every project needs every file. A simple CLI tool doesn't need `artifacts.md
 The only files that should always exist:
 - `CLAUDE.md` — LLM instructions for your project
 - `docs/glossary/markdown-glossary.md` — the routing table that drives enforcement
-- `docs/plan/implementation-plan.md` — the project's plan and phase tracking (created from the template by `init`)
-- `docs/plan/plan-template.md` — static reference template for plans; never edited
+- `docs/glossary/doc-triggers.json` — the routing table's file-path rules, checked on every pull request (edit them for your project)
+- `docs/plan/plan-template.md` — the template every plan is copied from; never edited, and not a plan itself
 
 Everything else is opt-in.
 
-### 4. Work in phases
+### 4. Write a plan when you're ready to build
 
-From here, work normally. The hooks and skills enforce documentation stays in sync as you build:
-- Edit source code → hooks warn if docs need updating
-- Complete a phase → phase-audit skill verifies everything before marking done
-- Commit → pre-commit hook blocks if docs are incomplete
+Each plan is its own file: copy `docs/plan/plan-template.md` to `docs/plan/<plan-name>.md`, named for what the plan is for (e.g. `docs/plan/billing-v1.md`), and fill in the copy. A project can have several plans; phase numbers are per plan.
+
+### 5. Work in phases
+
+From here, work normally. Docs stay in sync because checks enforce it, not memory:
+- Open a pull request → the docs check fails if code that a doc describes changed and the doc didn't
+- Merge → the review gate holds the merge until an adversarial review of that exact commit is on record
+- Complete a phase → mark it COMPLETE in the pull request that finishes it, after its validation script has run
+
+Make the `docs` and `structure` checks required in your repository's branch protection settings, so a failing pull request can't be merged on GitHub either.
 
 ## What You Get
 
@@ -53,33 +59,44 @@ From here, work normally. The hooks and skills enforce documentation stays in sy
 - **contracts.md** — interface completeness tracking
 - **stubs.md** — stub registry
 - **artifacts.md** — artifact type registry
-- **implementation-plan.md** — the project's live plan and phase tracking
-- **plan-template.md** — static reference template that plans follow (never edited)
+- **plan-template.md** — the template each plan is copied from, as `docs/plan/<plan-name>.md` (never edited)
 - **glossary.md** — term definitions
 - **markdown-glossary.md** — the central routing table that drives everything
+- **doc-triggers.json** — the routing table's machine-readable half: which file paths require which doc, enforced by the docs check
 - **adr-template.md** — architecture decision record template
 - **health-log.md** — codebase health assessment log
 
 ## Enforcement
 
-The framework includes three layers of enforcement that prevent LLMs from ignoring documentation:
+The framework includes four layers of enforcement that prevent LLMs from ignoring documentation:
 
-### Claude Code Hook (automatic)
+### GitHub Checks (enforced on every pull request)
+
+Shipped via `npx spec-driven-docs init`.
+
+| Workflow | Behavior |
+|----------|----------|
+| `docs-check.yml` | Fails a pull request that changes files matched by `docs/glossary/doc-triggers.json` without changing the matching doc. A doc that truly needs no change is cleared by a line in the pull request description: `No doc update: <doc path> - <why>`. Its `structure` job checks that invariants are append-only and that each plan completes its phases in order. Make both `docs` and `structure` required checks. |
+| `adversarial-review.yml` | Posts a Claude review of every pull request that looks for what is wrong with it. Skips itself until the repository has the Claude GitHub App and a `CLAUDE_CODE_OAUTH_TOKEN` secret. |
+
+### Claude Code Hooks (automatic)
 
 Shipped via `npx spec-driven-docs init`. No setup required.
 
 | Hook | Event | Behavior |
 |------|-------|----------|
 | `session-context.sh` | SessionStart | Loads the glossary routing table into Claude's context so it knows which docs to update |
+| `adversarial-gate.sh` | PreToolUse (Bash, PowerShell) | Holds a pull request merge until an adversarial review of the commit being merged is recorded with `.claude/hooks/mark-adversarial.sh`, which posts the review on the pull request and prints the one merge command the gate accepts. A process gate on your computer, not a lock: it does not see merges made on GitHub. Needs `bash`, `node` and `gh`. |
 
-### Claude Code Skills (LLM-enforced)
+### Claude Code Skills (on demand)
 
 | Skill | Trigger | Behavior |
 |-------|---------|----------|
-| `phase-audit` | Before marking any phase COMPLETE | Verifies documentation updates, ADRs, and validation scripts. Hard gate. |
 | `codebase-health` | On demand (`/codebase-health`) | Structured assessment appended to health-log.md |
 
-### Git Hooks (local)
+### Git Hooks (local, in this repo only)
+
+`init` does not install these. To use them in a project, copy `scripts/hooks/` into it and run `git config core.hooksPath scripts/hooks`.
 
 | Hook | Behavior |
 |------|----------|

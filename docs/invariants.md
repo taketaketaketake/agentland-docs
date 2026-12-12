@@ -31,23 +31,30 @@ and must be revised or rejected.
 
 ## Phase Completion Requires Passing Audit
 
-**No phase may transition to COMPLETE without a passing phase audit.**
+**Superseded.** The phase audit was removed. What it guarded is now held by "Triggered Docs Change With the Code" and "Pull Requests Are Merged Only After Adversarial Review" below. This heading stays because invariants are append-only: retired ones are marked superseded, never deleted.
 
-The mandatory sequence is:
+---
 
-| Step | Required |
-|------|----------|
-| Implementation | Yes |
-| Validation scripts pass | Yes |
-| Phase audit invoked | Yes |
-| ADR created and valid | Yes |
-| Glossary triggers satisfied | Yes |
-| Audit verdict: PASS | Yes |
-| Only then mark COMPLETE | Yes |
+## Triggered Docs Change With the Code
+
+**A pull request that changes what a doc describes changes that doc too, or records why it doesn't need to.**
+
+- Which docs a change affects: `docs/glossary/markdown-glossary.md` → Update Triggers, and its machine-readable half, `docs/glossary/doc-triggers.json`.
+- "Records why": one line in the pull request description, `No doc update: <doc path> - <why>`.
 
 This invariant is enforced by:
-- `.claude/skills/phase-audit/SKILL.md` (procedure)
-- `CLAUDE.md` Phase Completion Protocol (behavioral rule)
+- `.github/workflows/docs-check.yml` (fails the pull request; make it a required check)
+- the adversarial review, which checks docs the rules can't see
+
+---
+
+## Pull Requests Are Merged Only After Adversarial Review
+
+**No pull request is merged until a fresh reviewer, given the diff and not the author's account, has looked for what is wrong with the commit being merged, and confirmed findings are fixed.**
+
+This invariant is enforced by:
+- `.claude/hooks/adversarial-gate.sh` (holds the merge until the review is recorded with `.claude/hooks/mark-adversarial.sh`)
+- `CLAUDE.md` Docs and Review Gates (behavioral rule)
 
 ---
 
@@ -61,3 +68,5 @@ Rules:
 - A passing test suite is insufficient without phase-scoped validation.
 
 Violation of this invariant invalidates phase completion.
+
+No automated check enforces this invariant. The adversarial review is asked to look for a phase marked COMPLETE without its validation run, but it is a reviewer's judgment, not a gate: the merge gate only checks that a review is on record.

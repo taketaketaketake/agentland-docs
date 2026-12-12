@@ -9,7 +9,10 @@
     "bin",
     "CLAUDE.md",
     "docs",
-    ".claude"
+    ".claude",
+    ".github/workflows/docs-check.yml",
+    ".github/workflows/adversarial-review.yml",
+    ".github/scripts/docs-check.mjs"
   ],
   "keywords": [
     "documentation",

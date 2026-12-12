@@ -68,28 +68,13 @@ Each phase should result in:
 - Minimal scope
 - Clear validation steps
 
-### Phase Completion Protocol (MANDATORY)
+### Docs and Review Gates (MANDATORY)
 
-**No phase may transition to COMPLETE without a passing phase audit.**
+- **Docs check:** `.github/workflows/docs-check.yml` fails a pull request that changes files matched by `docs/glossary/doc-triggers.json` without changing the matching doc. Update the doc in the same pull request, or, if it truly needs no change, add `No doc update: <doc path> - <why>` to the pull request description.
+- **Adversarial review:** every pull request is reviewed by a fresh reviewer, given the diff and not the author's summary, before it is merged. Confirmed findings are fixed first.
+- A phase is marked COMPLETE in the pull request that finishes it, after its validation script has run.
 
-Before marking a phase complete, you MUST:
-
-1. Invoke the `phase_audit` skill (`.claude/skills/phase-audit/SKILL.md`)
-2. Provide all required inputs:
-   - `phase_number`: The phase being completed
-   - `phase_description`: What the phase accomplished
-   - `changes_made`: All infrastructure, schema, or component changes
-3. Wait for the audit verdict
-4. Act on the verdict:
-   - If `PASS`: Proceed with marking the phase complete
-   - If `FAIL`: Stop. Complete all remediation actions first.
-
-**Hard Gate Enforcement:**
-- The audit must be RUN — not just passed
-- You must refuse to proceed if the audit returns FAIL
-- You must refuse to mark complete if the audit was not run
-
-This ensures documentation stays synchronized with changes.
+See `CLAUDE.md` → Docs and Review Gates.
 
 ---
 
@@ -102,12 +87,12 @@ Always reference these files when working in this repository:
 - **`README.md`**: Repository overview and entry point
 - **`docs/vision.md`**: Long-term intent and system philosophy
 - **`docs/architecture.md`**: Structural reality
-- **`docs/invariants.md`**: Non-negotiable constraints (especially §15 and §16)
-- **`docs/plan/implementation-plan.md`**: Phase tracking and status
+- **`docs/invariants.md`**: Non-negotiable constraints
+- **`docs/plan/<plan-name>.md`**: Plans and their phase status, one file per plan (`docs/plan/plan-template.md` is the template to copy, not a plan)
 
 ### Governance Files
 - **`docs/glossary/markdown-glossary.md`**: Authoritative source for update triggers and documentation contracts
-- **`.claude/skills/phase-audit/SKILL.md`**: Phase completion audit procedure
+- **`docs/glossary/doc-triggers.json`**: Machine-readable update triggers enforced by the docs check
 - **`docs/decisions/`**: Architecture Decision Records (ADRs)
 
 ### Reference Files
@@ -126,7 +111,6 @@ Do not modify these files unless explicitly instructed:
 - `docs/glossary/markdown-glossary.md` (only updated per its own triggers)
 - `CLAUDE.md` (rare, deliberate updates only)
 - `docs/invariants.md` (system-level changes only)
-- Any files in `docs/audits/` (generated reports, read-only)
 
 ---
 
@@ -217,7 +201,7 @@ This repository values correctness over speed, and clarity over cleverness.
 1. Read `CLAUDE.md` first — it contains persistent context
 2. Check `docs/glossary/markdown-glossary.md` for file responsibilities
 3. Review `docs/invariants.md` for constraints
-4. Consult `docs/plan/implementation-plan.md` for current phase context
+4. Consult the relevant plan in `docs/plan/` for current phase context
 5. Ask the user if still unclear
 
 ---
@@ -226,7 +210,7 @@ This repository values correctness over speed, and clarity over cleverness.
 
 1. ✅ Read `CLAUDE.md` before starting any work
 2. ✅ Make minimal, surgical changes only
-3. ✅ Follow the phase completion protocol exactly (§15 invariant)
+3. ✅ Update triggered docs in the same pull request (docs check)
 4. ✅ Never modify documentation governance files without explicit instruction
 5. ✅ Respect architectural boundaries (no mixing of layers)
 6. ✅ Use `report_progress` tool for commits, not git directly

@@ -1,0 +1,53 @@
+{
+  "$comment": [
+    "The machine-readable half of the routing table in docs/glossary/markdown-glossary.md.",
+    "The docs check (.github/workflows/docs-check.yml) fails a pull request that changes files matching a rule without changing the rule's doc.",
+    "If the doc truly needs no change, write one line in the pull request description: 'No doc update: <doc path> - <why>'.",
+    "Rules for a doc the project has deleted are skipped. Edit these rules for your project: add one per Update Trigger that can be told from file paths.",
+    "Globs: ** any folders, * anything within one folder, ? one character. Paths are relative to the repo root.",
+    "Each rule: when (changed files) or added (new files), optional except, optional addedLineMatches (a regex; the rule applies only if a matched file gains a line matching it), update (the doc), because (the trigger)."
+  ],
+  "rules": [
+    {
+      "because": "Database schema changed",
+      "when": [
+        "**/migrations/**",
+        "**/alembic/versions/**",
+        "**/*.sql",
+        "**/schema.prisma"
+      ],
+      "update": "docs/models.md"
+    },
+    {
+      "because": "New stub/NoOp created, or one replaced",
+      "when": [
+        "**/noop*",
+        "**/*_stub*"
+      ],
+      "update": "docs/stubs.md"
+    },
+    {
+      "because": "New markdown file added",
+      "added": [
+        "**/*.md"
+      ],
+      "except": [
+        "docs/decisions/**",
+        "docs/plan/**",
+        "**/node_modules/**"
+      ],
+      "update": "docs/glossary/markdown-glossary.md"
+    },
+    {
+      "because": "Phase completed",
+      "when": [
+        "docs/plan/**"
+      ],
+      "except": [
+        "docs/plan/plan-template.md"
+      ],
+      "addedLineMatches": "^(## PHASE |### Status:).*(?<![A-Za-z])(?<!NOT )(?<!NOT_)(?<!NOT-)(?<!NOT)COMPLETE",
+      "update": "README.md"
+    }
+  ]
+}

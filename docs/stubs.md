@@ -2,7 +2,7 @@
 
 > This document is NOT an implementation plan.
 > It does not authorize code changes or execution.
-> All implementation requires an approved entry in `docs/plan/implementation-plan.md`.
+> All implementation requires an approved entry in a plan in `docs/plan/` (see `docs/plan/plan-template.md`).
 
 This document is the **authoritative registry** of all stubbed components in the system.
 
@@ -13,7 +13,7 @@ Every stub must have:
 
 **No stub may exist without an entry here.**
 
-Phase audits FAIL if a NoOp/stub exists without a corresponding entry in this registry.
+The docs check fails a pull request that adds or changes a NoOp/stub file without changing this registry.
 
 ---
 
@@ -34,13 +34,8 @@ Phase audits FAIL if a NoOp/stub exists without a corresponding entry in this re
 
 ## Enforcement
 
-The phase audit skill must verify:
-
-1. Every file matching `**/noop*` or `**/*_stub*` has a registry entry
-2. Every registry entry has all required fields
-3. Every registry entry references a valid ADR
-
-Violation of any of these causes phase audit to FAIL.
+- The docs check (`.github/workflows/docs-check.yml`, rule in `docs/glossary/doc-triggers.json`) fails a pull request that adds or changes a file matching `**/noop*` or `**/*_stub*` without changing this registry.
+- The adversarial review checks that every registry entry has all required fields and references a valid ADR.
 
 ---
 

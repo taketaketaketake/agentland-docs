@@ -1,0 +1,72 @@
+name: Adversarial review
+
+# A second reader on every pull request: Claude reads the diff cold and looks
+# for what is wrong with it, then posts one comment. It never edits files.
+#
+# It does nothing until two things are set up by the repository owner:
+#   1. the Claude GitHub App is installed on this repository (https://github.com/apps/claude)
+#   2. the secret CLAUDE_CODE_OAUTH_TOKEN exists (create the token with `claude setup-token`,
+#      then: gh secret set CLAUDE_CODE_OAUTH_TOKEN)
+# Without the secret the job passes and says it skipped.
+#
+# The same review is required locally before a Claude session merges a pull
+# request (.claude/hooks/adversarial-gate.sh).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: adversarial-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Is the review set up?
+        id: gate
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "CLAUDE_CODE_OAUTH_TOKEN is not set: skipping the adversarial review."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.enabled == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        if: steps.gate.outputs.enabled == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are the adversarial reviewer of pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
+            Read CLAUDE.md first: it holds this project's rules. Then read the diff (gh pr diff ${{ github.event.pull_request.number }})
+            and the files it touches. The pull request's description is the author's account; do not take it on trust.
+
+            Your job is to find what is wrong with the change, not to approve it. Look for:
+            - behavior that is wrong or breaks an existing flow
+            - risky code (money, data, auth, anything users depend on) changed without a test of the edge cases
+            - rules in CLAUDE.md or invariants in docs/invariants.md that the change breaks
+            - docs that no longer match the code: check the routing table in docs/glossary/markdown-glossary.md,
+              and any "No doc update" reason in the description that does not hold up
+            - a phase marked COMPLETE in a plan in docs/plan/ without its validation having been run
+            - statements (in code, docs or user-facing text) that are not true
+            - tests that pass without testing what they claim
+
+            Post ONE comment on the pull request: findings numbered most severe first, each with the file and line,
+            what is wrong, and a concrete way it fails. Say plainly when you found nothing serious.
+            Do not edit, commit or push anything.
+          claude_args: '--model claude-sonnet-5-5 --allowedTools "Read,Glob,Grep,Bash(gh pr comment:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*)"'

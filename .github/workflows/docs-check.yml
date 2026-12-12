@@ -1,0 +1,147 @@
+name: Docs check
+
+# Enforced, not left to the agent's memory:
+#   - a pull request that changes code a doc describes changes that doc too,
+#     or its description says why not (rules: docs/glossary/doc-triggers.json)
+#   - invariants in docs/invariants.md are append-only
+#   - each plan in docs/plan/ completes its phases in order
+# Make "docs" a required check in the branch protection settings so a failing
+# pull request cannot be merged.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main, master]
+
+jobs:
+  docs:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Triggered docs are updated
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .github/scripts/docs-check.mjs
+
+  structure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check invariants are append-only
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          echo "Checking invariants append-only constraint..."
+
+          # One key per invariant: "#N" for a numbered heading ("## 3. Name", so
+          # placeholders can be renamed), the full heading text otherwise.
+          keys() { tr -d '\r' | grep '^## ' | sed -E 's/^## ([0-9]+)\..*/#\1/' | sort -u; }
+
+          CURRENT=$(keys < docs/invariants.md || true)
+          # For PRs, compare against the base branch; for pushes, against the parent commit
+          if [ "$EVENT" = "pull_request" ]; then
+            git fetch origin "$BASE_REF" --depth=1
+            BASE=$(git show "origin/$BASE_REF:docs/invariants.md" 2>/dev/null | keys || true)
+          else
+            BASE=$(git show HEAD~1:docs/invariants.md 2>/dev/null | keys || true)
+          fi
+
+          DELETED=$(comm -23 <(printf '%s\n' "$BASE") <(printf '%s\n' "$CURRENT") | grep -v '^$' || true)
+          if [ -n "$DELETED" ]; then
+            echo "ERROR: Invariants were deleted (append-only violation):"
+            printf '  - %s\n' "$DELETED"
+            echo ""
+            echo "Invariants are immutable. They may only be added, never removed."
+            echo "To retire one, keep its heading and mark it superseded in its text."
+            exit 1
+          fi
+
+          echo "Invariants append-only constraint satisfied."
+
+      - name: Plans complete their phases in order
+        run: |
+          echo "Checking plan consistency..."
+
+          # Every file in docs/plan/ except plan-template.md is a plan; phases are numbered per plan.
+          # A phase's status is on its "## PHASE N" heading or on a "### Status:" line under it
+          # (the last one wins). COMPLETE counts unless it is part of a word (INCOMPLETE) or
+          # follows NOT. Must match "Phase completed" in docs/glossary/doc-triggers.json.
+          for PLAN in docs/plan/*.md; do
+            [ -f "$PLAN" ] || continue
+            [ "$(basename "$PLAN")" = "plan-template.md" ] && continue
+
+            STATUSES=$(awk '
+              function status(line) {
+                if (line ~ /(^|[^A-Za-z])COMPLETE/ && line !~ /NOT[ _-]?COMPLETE/) return "COMPLETE"
+                if (line ~ /IN.PROGRESS/) return "IN_PROGRESS"
+                return "OTHER"
+              }
+              { sub(/\r$/, "") }
+              # Nothing inside a code block is a heading or a status line. A block closes only
+              # with the same character, at least as long, and nothing else on the line.
+              fence {
+                t = $0; sub(/^ */, "", t); sub(/[ \t]*$/, "", t)
+                if (t ~ /^(`+|~+)$/ && substr(t, 1, 1) == fc && length(t) >= fl) fence = 0
+                next
+              }
+              match($0, /^ ? ? ?(```+|~~~+)/) {
+                m = substr($0, RSTART, RLENGTH); sub(/^ */, "", m)
+                # ```code``` on one line is inline code, not a block
+                if (!(substr(m, 1, 1) == "`" && substr($0, RSTART + RLENGTH) ~ /`/)) {
+                  fence = 1; fc = substr(m, 1, 1); fl = length(m)
+                }
+                next
+              }
+              /^## PHASE [0-9]+/ {
+                if (p != "") print p, s
+                match($0, /[0-9]+/); p = substr($0, RSTART, RLENGTH); s = status($0); next
+              }
+              /^##? / { if (p != "") print p, s; p = ""; next }
+              /^### Status:/ && p != "" { s = status($0) }
+              END { if (p != "") print p, s; if (fence) print "UNCLOSED" }
+            ' "$PLAN")
+
+            if echo "$STATUSES" | grep -q '^UNCLOSED$'; then
+              echo "ERROR: $PLAN has a code block that is never closed, so its phases can't be checked"
+              exit 1
+            fi
+            COMPLETE_PHASES=$(echo "$STATUSES" | awk '$2 == "COMPLETE" { print $1 }' | sort -n)
+            IN_PROGRESS_PHASES=$(echo "$STATUSES" | awk '$2 == "IN_PROGRESS" { print $1 }' | sort -n)
+
+            # Completed phases are sequential, starting at Phase 0
+            if [ -n "$COMPLETE_PHASES" ]; then
+              PREV=-1
+              for PHASE in $COMPLETE_PHASES; do
+                EXPECTED=$((PREV + 1))
+                if [ "$PHASE" -ne "$EXPECTED" ]; then
+                  echo "ERROR: $PLAN phase gap. Expected Phase $EXPECTED but found Phase $PHASE"
+                  exit 1
+                fi
+                PREV=$PHASE
+              done
+            fi
+
+            # IN_PROGRESS phases come after COMPLETE phases
+            if [ -n "$COMPLETE_PHASES" ] && [ -n "$IN_PROGRESS_PHASES" ]; then
+              MAX_COMPLETE=$(echo "$COMPLETE_PHASES" | tail -1)
+              for PHASE in $IN_PROGRESS_PHASES; do
+                if [ "$PHASE" -le "$MAX_COMPLETE" ]; then
+                  echo "ERROR: $PLAN Phase $PHASE is IN_PROGRESS but Phase $MAX_COMPLETE is already COMPLETE"
+                  exit 1
+                fi
+              done
+            fi
+          done
+
+          echo "Plan consistency verified."
