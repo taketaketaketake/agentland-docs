@@ -87,6 +87,9 @@ jobs:
                 if (line ~ /IN.PROGRESS/) return "IN_PROGRESS"
                 return "OTHER"
               }
+              # Nothing inside a code block is a heading or a status line
+              /^[[:space:]]*(```|~~~)/ { fence = !fence; next }
+              fence { next }
               /^## PHASE [0-9]+/ {
                 if (p != "") print p, s
                 match($0, /[0-9]+/); p = substr($0, RSTART, RLENGTH); s = status($0); next
