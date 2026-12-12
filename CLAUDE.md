@@ -172,8 +172,10 @@ longer match the code, risky code without tests, claims that are not true.
   not satisfy the local gate.
 
 **Marking a phase COMPLETE** happens in the pull request that finishes the
-phase, after its validation script has run (`docs/invariants.md`), so both
-checks see it.
+phase, after its validation script has run (`docs/invariants.md`). The docs
+check sees the phase marked COMPLETE and requires the README update. Nothing
+automated checks that the validation ran: run it, and say in the pull request
+that it passed, so the reviewer can check it.
 
 The source of truth for which docs a change affects is
 `docs/glossary/markdown-glossary.md` → Update Triggers, and its

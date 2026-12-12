@@ -29,6 +29,12 @@ and must be revised or rejected.
 
 ---
 
+## Phase Completion Requires Passing Audit
+
+**Superseded.** The phase audit was removed. What it guarded is now held by "Triggered Docs Change With the Code" and "Pull Requests Are Merged Only After Adversarial Review" below. This heading stays because invariants are append-only: retired ones are marked superseded, never deleted.
+
+---
+
 ## Triggered Docs Change With the Code
 
 **A pull request that changes what a doc describes changes that doc too, or records why it doesn't need to.**
@@ -63,4 +69,4 @@ Rules:
 
 Violation of this invariant invalidates phase completion.
 
-This invariant is enforced by the adversarial review, which checks that a phase marked COMPLETE had its validation run.
+No automated check enforces this invariant. The adversarial review is asked to look for a phase marked COMPLETE without its validation run, but it is a reviewer's judgment, not a gate: the merge gate only checks that a review is on record.

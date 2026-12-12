@@ -47,7 +47,7 @@ From here, work normally. Docs stay in sync because checks enforce it, not memor
 - Merge → the review gate holds the merge until an adversarial review of that exact commit is on record
 - Complete a phase → mark it COMPLETE in the pull request that finishes it, after its validation script has run
 
-Make the `docs` check required in your repository's branch protection settings, so a failing pull request can't be merged on GitHub either.
+Make the `docs` and `structure` checks required in your repository's branch protection settings, so a failing pull request can't be merged on GitHub either.
 
 ## What You Get
 
@@ -76,7 +76,7 @@ Shipped via `npx spec-driven-docs init`.
 
 | Workflow | Behavior |
 |----------|----------|
-| `docs-check.yml` | Fails a pull request that changes files matched by `docs/glossary/doc-triggers.json` without changing the matching doc. A doc that truly needs no change is cleared by a line in the pull request description: `No doc update: <doc path> - <why>`. Also checks that invariants are append-only and that each plan completes its phases in order. Make `docs` a required check. |
+| `docs-check.yml` | Fails a pull request that changes files matched by `docs/glossary/doc-triggers.json` without changing the matching doc. A doc that truly needs no change is cleared by a line in the pull request description: `No doc update: <doc path> - <why>`. Its `structure` job checks that invariants are append-only and that each plan completes its phases in order. Make both `docs` and `structure` required checks. |
 | `adversarial-review.yml` | Posts a Claude review of every pull request that looks for what is wrong with it. Skips itself until the repository has the Claude GitHub App and a `CLAUDE_CODE_OAUTH_TOKEN` secret. |
 
 ### Claude Code Hooks (automatic)
@@ -86,7 +86,7 @@ Shipped via `npx spec-driven-docs init`. No setup required.
 | Hook | Event | Behavior |
 |------|-------|----------|
 | `session-context.sh` | SessionStart | Loads the glossary routing table into Claude's context so it knows which docs to update |
-| `adversarial-gate.sh` | PreToolUse (Bash, PowerShell) | Holds a pull request merge until an adversarial review of the commit being merged is recorded with `.claude/hooks/mark-adversarial.sh`, which posts the review on the pull request and prints the one merge command the gate accepts. A process gate on your computer, not a lock: it does not see merges made on GitHub. Needs `node` and `gh`. |
+| `adversarial-gate.sh` | PreToolUse (Bash, PowerShell) | Holds a pull request merge until an adversarial review of the commit being merged is recorded with `.claude/hooks/mark-adversarial.sh`, which posts the review on the pull request and prints the one merge command the gate accepts. A process gate on your computer, not a lock: it does not see merges made on GitHub. Needs `bash`, `node` and `gh`. |
 
 ### Claude Code Skills (on demand)
 
@@ -94,7 +94,9 @@ Shipped via `npx spec-driven-docs init`. No setup required.
 |-------|---------|----------|
 | `codebase-health` | On demand (`/codebase-health`) | Structured assessment appended to health-log.md |
 
-### Git Hooks (local)
+### Git Hooks (local, in this repo only)
+
+`init` does not install these. To use them in a project, copy `scripts/hooks/` into it and run `git config core.hooksPath scripts/hooks`.
 
 | Hook | Behavior |
 |------|----------|

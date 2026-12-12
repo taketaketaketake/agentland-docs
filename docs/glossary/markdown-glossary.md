@@ -681,7 +681,7 @@ not an agent remembers the rules.
 **Behavior:** On every pull request, runs `.github/scripts/docs-check.mjs`
 against `docs/glossary/doc-triggers.json`. Also checks that invariants are
 append-only and that each plan in `docs/plan/` completes its phases in order.
-Make its `docs` job a required check in branch protection.
+Make its `docs` and `structure` jobs required checks in branch protection.
 
 **Update Triggers**
 - The docs check's rules format changes

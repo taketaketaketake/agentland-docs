@@ -24,7 +24,8 @@ if (!existsSync(RULES_FILE)) {
   process.exit(0);
 }
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+// core.quotepath=false and -z keep file names with spaces or non-ASCII characters intact
+const git = (...args) => execFileSync('git', ['-c', 'core.quotepath=false', ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 // Glob to regex: ** any folders, * within one folder, ? one character
 const globRe = (glob) => {
@@ -44,22 +45,25 @@ const matchesAny = (file, globs = []) => globs.some((g) => globRe(g).test(file))
 const { rules = [] } = JSON.parse(readFileSync(RULES_FILE, 'utf8'));
 
 // Files changed in the pull request, with A for added
+// (a moved file counts as deleted at its old path and added at its new one)
 const changed = new Map();
-for (const line of git('diff', '--name-status', '--no-renames', `${base}...${head}`).split('\n')) {
-  const [status, file] = line.split('\t');
-  if (file) changed.set(file, status);
+const fields = git('diff', '--name-status', '--no-renames', '-z', `${base}...${head}`).split('\0');
+for (let i = 0; i + 1 < fields.length; i += 2) {
+  if (fields[i + 1]) changed.set(fields[i + 1], fields[i]);
 }
 
 const addedLines = (file) =>
-  git('diff', '-U0', `${base}...${head}`, '--', file)
+  git('diff', '-U0', `${base}...${head}`, '--', `:(literal)${file}`)
     .split('\n')
     .filter((l) => l.startsWith('+') && !l.startsWith('+++'))
     .map((l) => l.slice(1));
 
-// "No doc update: <doc> - <reason>" (any dash), the reason at least a few words
+// "No doc update: <doc> - <reason>" (any dash), the reason at least a few words.
+// May start a bullet or a quote; lines inside code blocks don't count.
 const optedOut = new Map();
-for (const m of body.matchAll(/^\s*No doc update:\s*`?([^\s`]+)`?\s*[-–—:]+\s*(.+?)\s*$/gim)) {
-  if (m[2].length >= 10) optedOut.set(m[1], m[2]);
+const prose = body.replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '');
+for (const m of prose.matchAll(/^\s*(?:[-*+>]\s*)*No doc update:\s*`?([^\s`]+)`?\s*[-–—:]+\s*(.+?)\s*$/gim)) {
+  if (m[2].length >= 10) optedOut.set(m[1].replace(/^\.\//, ''), m[2]);
 }
 
 const failures = [];

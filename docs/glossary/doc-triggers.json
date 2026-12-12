@@ -46,7 +46,7 @@
       "except": [
         "docs/plan/plan-template.md"
       ],
-      "addedLineMatches": "^## PHASE .*COMPLETE",
+      "addedLineMatches": "^(## PHASE .*[^A-Za-z]COMPLETE|### Status:\\s*COMPLETE)",
       "update": "README.md"
     }
   ]
