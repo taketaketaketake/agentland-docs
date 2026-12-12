@@ -46,7 +46,7 @@ jobs:
 
           # One key per invariant: "#N" for a numbered heading ("## 3. Name", so
           # placeholders can be renamed), the full heading text otherwise.
-          keys() { grep '^## ' | sed -E 's/^## ([0-9]+)\..*/#\1/' | sort -u; }
+          keys() { tr -d '\r' | grep '^## ' | sed -E 's/^## ([0-9]+)\..*/#\1/' | sort -u; }
 
           CURRENT=$(keys < docs/invariants.md || true)
           # For PRs, compare against the base branch; for pushes, against the parent commit
@@ -74,14 +74,16 @@ jobs:
           echo "Checking plan consistency..."
 
           # Every file in docs/plan/ except plan-template.md is a plan; phases are numbered per plan.
-          # A phase's status is on its "## PHASE N" heading or on a "### Status:" line under it.
+          # A phase's status is on its "## PHASE N" heading or on a "### Status:" line under it
+          # (the last one wins). COMPLETE counts unless it is part of a word (INCOMPLETE) or
+          # follows NOT. Must match "Phase completed" in docs/glossary/doc-triggers.json.
           for PLAN in docs/plan/*.md; do
             [ -f "$PLAN" ] || continue
             [ "$(basename "$PLAN")" = "plan-template.md" ] && continue
 
             STATUSES=$(awk '
               function status(line) {
-                if (line ~ /(^|[^A-Za-z])COMPLETE/) return "COMPLETE"
+                if (line ~ /(^|[^A-Za-z])COMPLETE/ && line !~ /NOT[ _-]?COMPLETE/) return "COMPLETE"
                 if (line ~ /IN.PROGRESS/) return "IN_PROGRESS"
                 return "OTHER"
               }
@@ -89,6 +91,7 @@ jobs:
                 if (p != "") print p, s
                 match($0, /[0-9]+/); p = substr($0, RSTART, RLENGTH); s = status($0); next
               }
+              /^##? / { if (p != "") print p, s; p = ""; next }
               /^### Status:/ && p != "" { s = status($0) }
               END { if (p != "") print p, s }
             ' "$PLAN")
