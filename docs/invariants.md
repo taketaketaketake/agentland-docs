@@ -29,25 +29,26 @@ and must be revised or rejected.
 
 ---
 
-## Phase Completion Requires Passing Audit
+## Triggered Docs Change With the Code
 
-**No phase may transition to COMPLETE without a passing phase audit.**
+**A pull request that changes what a doc describes changes that doc too, or records why it doesn't need to.**
 
-The mandatory sequence is:
-
-| Step | Required |
-|------|----------|
-| Implementation | Yes |
-| Validation scripts pass | Yes |
-| Phase audit invoked | Yes |
-| ADR created and valid | Yes |
-| Glossary triggers satisfied | Yes |
-| Audit verdict: PASS | Yes |
-| Only then mark COMPLETE | Yes |
+- Which docs a change affects: `docs/glossary/markdown-glossary.md` → Update Triggers, and its machine-readable half, `docs/glossary/doc-triggers.json`.
+- "Records why": one line in the pull request description, `No doc update: <doc path> - <why>`.
 
 This invariant is enforced by:
-- `.claude/skills/phase-audit/SKILL.md` (procedure)
-- `CLAUDE.md` Phase Completion Protocol (behavioral rule)
+- `.github/workflows/docs-check.yml` (fails the pull request; make it a required check)
+- the adversarial review, which checks docs the rules can't see
+
+---
+
+## Pull Requests Are Merged Only After Adversarial Review
+
+**No pull request is merged until a fresh reviewer, given the diff and not the author's account, has looked for what is wrong with the commit being merged, and confirmed findings are fixed.**
+
+This invariant is enforced by:
+- `.claude/hooks/adversarial-gate.sh` (holds the merge until the review is recorded with `.claude/hooks/mark-adversarial.sh`)
+- `CLAUDE.md` Docs and Review Gates (behavioral rule)
 
 ---
 
@@ -61,3 +62,5 @@ Rules:
 - A passing test suite is insufficient without phase-scoped validation.
 
 Violation of this invariant invalidates phase completion.
+
+This invariant is enforced by the adversarial review, which checks that a phase marked COMPLETE had its validation run.

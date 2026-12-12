@@ -63,7 +63,7 @@ Humans first, LLMs second.
 Infrequent. Updated when the repo's purpose materially changes.
 
 **Update Triggers**
-- A phase is marked complete in `docs/plan/implementation-plan.md`
+- A phase is marked complete in a plan in `docs/plan/`
 - The repo's stated purpose changes
 - New top-level directories are added
 - Getting started instructions become invalid
@@ -100,10 +100,12 @@ Rare, deliberate updates. This is a "constitution," not a scratchpad.
 
 ---
 
-## docs/plan/implementation-plan.md
+## docs/plan/<plan-name>.md
 
 **Purpose**
-Step-by-step execution plan for building the system.
+One plan: the step-by-step execution plan for one piece of work. A
+project can have several. Each is its own file, named for what it is
+for, and starts as a copy of `docs/plan/plan-template.md`.
 
 **What Goes Inside**
 - Phased infrastructure setup
@@ -133,13 +135,14 @@ Updated as phases are completed or re-planned.
 ## docs/plan/plan-template.md
 
 **Purpose**
-Static reference template for the structure of plan files. Not a plan itself.
+Static template for plan files. Not a plan itself. To start a plan, copy
+it to `docs/plan/<plan-name>.md` and fill in the copy.
 
 **What Goes Inside**
 - The canonical plan structure (status, completion rules, stack, phases, end state)
 
 **What Does NOT Go Inside**
-- Project-specific phases, status, or content (those go in `docs/plan/implementation-plan.md`)
+- Project-specific phases, status, or content (those go in a plan file, `docs/plan/<plan-name>.md`)
 
 **Audience**
 LLMs and humans writing a new plan.
@@ -204,7 +207,7 @@ Infrequent. Updated when repository development practices or structure materiall
 **Update Triggers**
 - New system invariants are introduced
 - Architectural boundaries are redefined
-- Phase completion protocol changes
+- The docs and review gates change
 - Repository structure changes in ways that affect agent behavior
 - New authoritative files are added
 
@@ -400,38 +403,37 @@ Updated whenever artifact types are added.
 - Artifact schema changes
 - Retention policy changes
 
-### docs/audits/phase-NN-audit.md
+### docs/glossary/doc-triggers.json
 
 **Purpose**
-Machine-verifiable record that a phase passed its audit before being marked COMPLETE.
+The machine-readable half of the Routing Summary in this file: which changed
+file paths require which doc. The docs check enforces it on every pull request.
 
 **What Goes Inside**
-- Phase number
-- Git SHA at completion
-- Validation scripts executed with results
-- ADR path
-- Verdict (PASS required)
-- Documentation updates verified
+- One rule per Update Trigger that can be told from file paths: the paths
+  (`when` or `added`, optional `except`), the doc to update, and the trigger
+  it comes from (`because`)
 
 **What Does NOT Go Inside**
-- Implementation details
-- Code
-- Full audit procedure (that's in `.claude/skills/phase-audit/SKILL.md`)
+- Triggers that can't be told from paths (those stay prose here, and the
+  adversarial review checks them)
+- Explanations beyond its `$comment`
 
 **Audience**
-CI automation and humans verifying compliance.
+CI automation, and LLMs updating docs.
 
 **Update Cadence**
-One file created per phase, at phase completion.
+Updated with this glossary.
 
 **Update Triggers**
-- Phase is marked COMPLETE (audit file MUST be created)
-- Never modified after creation (append-only record)
+- An Update Trigger that can be told from file paths is added or changed
+- A doc is added, renamed or removed
+- The project's directory layout changes
 
 **Enforcement**
-CI workflow `.github/workflows/audit-check.yml` fails if:
-- A phase is marked COMPLETE without corresponding audit file
-- Audit file exists but lacks PASS verdict
+CI workflow `.github/workflows/docs-check.yml` fails a pull request that
+changes files matched by a rule without changing the rule's doc, unless the
+pull request description says why: `No doc update: <doc path> - <why>`.
 
 ---
 
@@ -525,7 +527,7 @@ Extremely rare.
 **Update Triggers**
 - ADR structure requirements change
 - New mandatory sections are identified
-- Phase completion protocol changes
+- The docs and review gates change
 
 ---
 
@@ -548,6 +550,34 @@ Loads the glossary routing table into Claude's context at session start.
 - Routing table structure changes
 - New doc trigger categories are added
 
+### .claude/hooks/adversarial-gate.sh (with adversarial-gate.mjs)
+
+**Purpose**
+Holds a pull request merge until an adversarial review of the commit being
+merged is on record.
+
+**Event:** `PreToolUse` (Bash, PowerShell)
+
+**Behavior:** A command containing a pull request merge is allowed only in
+the one form `mark-adversarial.sh` prints, and only when a review of that
+exact commit, for that pull request, is recorded. Any other command that
+contains a merge, including text that only mentions one, is held. A process
+gate on this computer, not a lock: it does not see merges made on GitHub.
+
+**Update Triggers**
+- The review rule or the accepted merge form changes
+
+### .claude/hooks/mark-adversarial.sh
+
+**Purpose**
+Records an adversarial review of a pull request's head commit: posts the
+review on the pull request, writes the record the gate reads (in the
+repository's git directory, `adversarial-reviews/`), and prints the merge
+command.
+
+**Update Triggers**
+- The review record format changes
+
 ---
 
 ## .claude/settings.json (Hook Wiring)
@@ -556,7 +586,7 @@ Loads the glossary routing table into Claude's context at session start.
 Wires Claude Code hooks to their trigger events.
 
 **What Goes Inside**
-- Hook event mappings (SessionStart)
+- Hook event mappings (SessionStart, PreToolUse)
 - Hook configuration (type, command, statusMessage)
 
 **What Does NOT Go Inside**
@@ -640,41 +670,32 @@ Rare.
 
 ---
 
-### .claude/skills/phase-audit/SKILL.md
+## .github/workflows/ (GitHub Checks)
 
 **Purpose**
-Defines the mandatory audit procedure that must be passed before any phase may be marked COMPLETE.
+Checks that run on GitHub, outside any one session, so they hold whether or
+not an agent remembers the rules.
 
-This is the single enforcement surface for all phase completion artifacts:
-- Documentation updates (per glossary triggers)
-- Architecture Decision Records (per ADR template)
+### .github/workflows/docs-check.yml
 
-**What Goes Inside**
-- Audit inputs
-- Trigger-matching logic
-- Documentation verification steps
-- ADR verification steps
-- Deterministic PASS / FAIL criteria
-- Required remediation on failure
-
-**What Does NOT Go Inside**
-- Phase-specific logic
-- Implementation details
-- Suggestions or optional steps
-- Separate artifact enforcement (all artifacts enforced here)
-
-**Audience**
-Claude (mandatory enforcement).
-
-**Update Cadence**
-Extremely rare.
+**Behavior:** On every pull request, runs `.github/scripts/docs-check.mjs`
+against `docs/glossary/doc-triggers.json`. Also checks that invariants are
+append-only and that each plan in `docs/plan/` completes its phases in order.
+Make its `docs` job a required check in branch protection.
 
 **Update Triggers**
-- Documentation governance rules change
-- Phase completion semantics change
-- The glossary authority model changes
-- ADR template structure changes
-- New phase completion artifacts are introduced
+- The docs check's rules format changes
+- A new structural check is added
+
+### .github/workflows/adversarial-review.yml
+
+**Behavior:** Posts one Claude review on every pull request, looking for what
+is wrong with it. Skips itself until the repository owner installs the Claude
+GitHub App and sets the `CLAUDE_CODE_OAUTH_TOKEN` secret. Does not satisfy the
+local merge gate.
+
+**Update Triggers**
+- What the reviewer must look for changes
 
 ---
 
@@ -731,7 +752,9 @@ Common directory patterns you may add as your project grows:
 
 ## Documentation Update Protocol (Authoritative)
 
-This section defines the procedure an LLM must follow after completing an implementation phase.
+This section defines the procedure an LLM must follow for every change, in the same pull request as the change.
+
+The docs check (`.github/workflows/docs-check.yml`) enforces the rows of the Routing Summary that can be told from file paths (`docs/glossary/doc-triggers.json`). If a triggered doc truly needs no change, say why in the pull request description: `No doc update: <doc path> - <why>`. The adversarial review checks the rest.
 
 **Step 1: Identify Completed Work**
 - Determine what infrastructure, schemas, or components were added or modified.
@@ -749,7 +772,7 @@ This section defines the procedure an LLM must follow after completing an implem
 
 **Step 4: Update Phase-Tracking Files**
 - `README.md`: Update if the repo's capabilities or getting-started instructions changed.
-- `docs/plan/implementation-plan.md`: Mark the completed phase as done. Update status and any revised scope.
+- The phase's plan in `docs/plan/`: Mark the completed phase as done. Update status and any revised scope.
 
 **Step 5: Do Not Edit Unmatched Files**
 - Files without matching triggers must remain unchanged.
@@ -759,7 +782,7 @@ This section defines the procedure an LLM must follow after completing an implem
 
 | Change Type                        | Files to Update                              |
 |------------------------------------|----------------------------------------------|
-| Phase completed                    | `docs/plan/implementation-plan.md`, `README.md`        |
+| Phase completed                    | The phase's plan in `docs/plan/`, `README.md` |
 | Database schema changed            | `docs/models.md`                             |
 | New infrastructure layer added     | `docs/architecture.md`                       |
 | New invariant introduced           | `docs/invariants.md`                         |

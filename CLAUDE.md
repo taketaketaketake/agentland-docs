@@ -106,15 +106,18 @@ EXAMPLE (delete when filling in):
 
 ## Plan File Rule
 
-When writing or updating a plan (whether in plan mode or otherwise),
-you MUST update `docs/plan/implementation-plan.md` in the SAME action.
-The plan mode file is scratch space. `docs/plan/implementation-plan.md` is
-the source of truth. Never treat one as done without updating the other.
+Plans live in `docs/plan/`, one file per plan, named for what the plan
+is for: `docs/plan/<plan-name>.md` (e.g. `docs/plan/billing-v1.md`).
 
-`docs/plan/plan-template.md` is a static reference template that plans
-follow. It never changes. Never write project content into it. If
-`docs/plan/implementation-plan.md` does not exist, create it by copying
-the template's structure.
+`docs/plan/plan-template.md` is a template, not a plan. To start a new
+plan, copy it to a new file with its own name and fill in the copy.
+Never write project content into `plan-template.md`, and never write a
+new plan into an existing plan file that is about something else.
+
+When writing or updating a plan (whether in plan mode or otherwise),
+you MUST update its file in `docs/plan/` in the SAME action. The plan
+mode file is scratch space; the plan file is the source of truth. Never
+treat one as done without updating the other.
 
 ---
 
@@ -133,49 +136,48 @@ Each phase should result in:
 
 ---
 
-## Phase Completion Protocol (Mandatory)
+## Docs and Review Gates (Mandatory)
 
-**This rule is non-negotiable and must be followed exactly.**
+Two checks do what memory can't. Neither is optional.
 
-**Invariant:** No phase may transition to COMPLETE without a passing phase audit.
-(See `docs/invariants.md`)
+**Docs check (GitHub, every pull request).**
+`.github/workflows/docs-check.yml` fails a pull request that changes files
+matched by a rule in `docs/glossary/doc-triggers.json` without changing
+that rule's doc.
+- Update the doc in the same pull request.
+- If the doc truly needs no change, add one line to the pull request
+  description: `No doc update: <doc path> - <why>`. Never write that line
+  to get past the check while the doc is out of date.
+- When the glossary gains an Update Trigger that can be told from file
+  paths, add a rule for it to `doc-triggers.json` in the same change.
 
-Before ANY of the following:
-- Marking a phase as COMPLETE
-- Claiming a phase is complete
-- Being asked to mark a phase complete
-- Updating `docs/plan/implementation-plan.md` to indicate phase completion
+**Adversarial review (before every merge).**
+A pull request is merged only after a fresh reviewer agent is given the
+diff (not your summary) and asked to find what is wrong with it: wrong
+behavior, broken rules in this file or `docs/invariants.md`, docs that no
+longer match the code, risky code without tests, claims that are not true.
+- Fix confirmed findings first. A commit pushed after a review needs its
+  own review (a short one of the new commits is enough).
+- Record the review with
+  `.claude/hooks/mark-adversarial.sh <pr> <reviewed sha> <review file>`.
+  It posts the review on the pull request and prints the one merge
+  command to run, as its own command with nothing chained to it.
+- The hook `.claude/hooks/adversarial-gate.sh` (`.claude/settings.json`)
+  holds any other command that contains a pull request merge, including
+  text that only mentions one: reword it or put the text in a file.
+- It is a process gate on this computer, not a lock: it does not see a
+  merge made on GitHub or through `gh api`.
+- `.github/workflows/adversarial-review.yml` also posts a Claude review on
+  every pull request once `CLAUDE_CODE_OAUTH_TOKEN` is set. That one does
+  not satisfy the local gate.
 
-Claude MUST:
+**Marking a phase COMPLETE** happens in the pull request that finishes the
+phase, after its validation script has run (`docs/invariants.md`), so both
+checks see it.
 
-1. **Invoke the `phase_audit` skill** (`.claude/skills/phase-audit/SKILL.md`)
-2. **Provide all required inputs:**
-   - `phase_number`: The phase being completed
-   - `phase_description`: What the phase accomplished
-   - `changes_made`: All infrastructure, schema, or component changes
-3. **Wait for the audit verdict**
-4. **Act on the verdict:**
-   - If `PASS`: Proceed with marking the phase complete
-   - If `FAIL`: Stop. Do not mark the phase complete. Complete all remediation actions listed in the audit report first.
-
-**Hard Gate Enforcement:**
-
-- **The audit must be RUN** — not just passed. Skipping the audit is a violation.
-- **Claude must refuse to proceed** if the audit returns FAIL.
-- **Claude must refuse to mark complete** if the audit was not run.
-- **If a phase audit passes**, execution is mandatory unless explicitly blocked.
-
-This is not a suggestion. This is a hard gate.
-
-This protocol exists because:
-- Documentation correctness is a first-class invariant
-- The glossary defines what must be updated
-- Human memory is not reliable; enforcement must be automatic
-- A phase is not complete until its documentation is complete
-- Skipping audits causes compounding documentation drift
-
-The source of truth for required documentation updates is:
-`docs/glossary/markdown-glossary.md` → Update Triggers
+The source of truth for which docs a change affects is
+`docs/glossary/markdown-glossary.md` → Update Triggers, and its
+machine-readable half, `docs/glossary/doc-triggers.json`.
 
 ---
 

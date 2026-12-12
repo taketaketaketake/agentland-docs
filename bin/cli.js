@@ -224,6 +224,9 @@ async function init(force = false, skipConfigure = false) {
     'CLAUDE.md',
     'docs',
     '.claude',
+    '.github/workflows/docs-check.yml',
+    '.github/workflows/adversarial-review.yml',
+    '.github/scripts/docs-check.mjs',
   ];
 
   for (const entry of COPY_ENTRIES) {
@@ -234,18 +237,6 @@ async function init(force = false, skipConfigure = false) {
     }
     const destPath = path.join(process.cwd(), entry);
     copyRecursive(srcPath, destPath, force);
-  }
-
-  // Create the project's plan from the static template (never overwritten)
-  const planTemplate = path.join(process.cwd(), 'docs', 'plan', 'plan-template.md');
-  const planFile = path.join(process.cwd(), 'docs', 'plan', 'implementation-plan.md');
-  if (fs.existsSync(planTemplate) && !fs.existsSync(planFile)) {
-    const template = fs.readFileSync(planTemplate, 'utf8');
-    const plan = template
-      .replace('# Implementation Plan Template', '# Implementation Plan')
-      .replace(/<!--\s*STATIC TEMPLATE[\s\S]*?-->\s*/, '');
-    fs.writeFileSync(planFile, plan);
-    console.log(`  CREATE: ${path.relative(process.cwd(), planFile)} (from plan-template.md)`);
   }
 
   // Make hook scripts executable
@@ -267,7 +258,7 @@ async function init(force = false, skipConfigure = false) {
     console.log('\nCustomize your docs by editing:');
     console.log('  1. CLAUDE.md');
     console.log('  2. docs/vision.md');
-    console.log('  3. docs/plan/implementation-plan.md (your plan; leave plan-template.md unchanged)');
+    console.log('  3. To start a plan: copy docs/plan/plan-template.md to docs/plan/<plan-name>.md');
     console.log('');
     return;
   }
@@ -288,7 +279,7 @@ async function init(force = false, skipConfigure = false) {
     console.log('Key files to edit:');
     console.log('  1. CLAUDE.md');
     console.log('  2. docs/vision.md');
-    console.log('  3. docs/plan/implementation-plan.md (your plan; leave plan-template.md unchanged)');
+    console.log('  3. To start a plan: copy docs/plan/plan-template.md to docs/plan/<plan-name>.md');
     console.log('');
   }
 }

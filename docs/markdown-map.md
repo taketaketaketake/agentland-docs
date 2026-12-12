@@ -42,8 +42,8 @@
 |------|----------|------|-------------------|
 | **README.md** | Entry Point | Repository overview | |
 | **CLAUDE.md** | AI Instructions | Persistent context | |
-| **docs/plan/implementation-plan.md** | Planning | Live plan and phase tracking | Follows plan-template.md |
-| **docs/plan/plan-template.md** | Planning | Static reference template (never edited) | |
+| **docs/plan/<plan-name>.md** | Planning | One plan and its phase tracking; one file per plan | Copied from plan-template.md |
+| **docs/plan/plan-template.md** | Planning | Template to copy for a new plan (never edited, not a plan) | |
 
 <!-- Add all your markdown files here -->
 

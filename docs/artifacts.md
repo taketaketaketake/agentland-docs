@@ -2,7 +2,7 @@
 
 > This document is NOT an implementation plan.
 > It does not authorize code changes or execution.
-> All implementation requires an approved entry in `docs/plan/implementation-plan.md`.
+> All implementation requires an approved entry in a plan in `docs/plan/` (see `docs/plan/plan-template.md`).
 
 This document is the **authoritative registry** of all artifact types in the system.
 
