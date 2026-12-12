@@ -87,17 +87,35 @@ jobs:
                 if (line ~ /IN.PROGRESS/) return "IN_PROGRESS"
                 return "OTHER"
               }
-              # Nothing inside a code block is a heading or a status line
-              /^[[:space:]]*(```|~~~)/ { fence = !fence; next }
-              fence { next }
+              { sub(/\r$/, "") }
+              # Nothing inside a code block is a heading or a status line. A block closes only
+              # with the same character, at least as long, and nothing else on the line.
+              fence {
+                t = $0; sub(/^ */, "", t); sub(/[ \t]*$/, "", t)
+                if (t ~ /^(`+|~+)$/ && substr(t, 1, 1) == fc && length(t) >= fl) fence = 0
+                next
+              }
+              match($0, /^ ? ? ?(```+|~~~+)/) {
+                m = substr($0, RSTART, RLENGTH); sub(/^ */, "", m)
+                # ```code``` on one line is inline code, not a block
+                if (!(substr(m, 1, 1) == "`" && substr($0, RSTART + RLENGTH) ~ /`/)) {
+                  fence = 1; fc = substr(m, 1, 1); fl = length(m)
+                }
+                next
+              }
               /^## PHASE [0-9]+/ {
                 if (p != "") print p, s
                 match($0, /[0-9]+/); p = substr($0, RSTART, RLENGTH); s = status($0); next
               }
               /^##? / { if (p != "") print p, s; p = ""; next }
               /^### Status:/ && p != "" { s = status($0) }
-              END { if (p != "") print p, s }
+              END { if (p != "") print p, s; if (fence) print "UNCLOSED" }
             ' "$PLAN")
+
+            if echo "$STATUSES" | grep -q '^UNCLOSED$'; then
+              echo "ERROR: $PLAN has a code block that is never closed, so its phases can't be checked"
+              exit 1
+            fi
             COMPLETE_PHASES=$(echo "$STATUSES" | awk '$2 == "COMPLETE" { print $1 }' | sort -n)
             IN_PROGRESS_PHASES=$(echo "$STATUSES" | awk '$2 == "IN_PROGRESS" { print $1 }' | sort -n)
 
